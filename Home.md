@@ -1,6 +1,6 @@
 # HiveMind
 
-The HiveMind(HM) is the firmware that runs on the HiveBoard, but can run on Linux with ROS, which allows testing in simulation. The HiveMind is connected to a host robot and can call function on the host robot. The host robot only provides some functionalities and should not have any swarm related decision. Once connected, the HiveMind will coordinate the swarm and use the calls provided by the robot to interact with the physical world. For example, the HiveMind could request the robot to move to an x,y position, relative to it's current position, thus the "moveBy" function will be called on the host. So in a swarm composed of 5 robots, 5 diffrent HiveMind will be connected to those robots.
+The HiveMind(HM) is the firmware that runs on the HiveBoard, but can run on Linux with ROS, which allows testing in simulation. The HiveMind is connected to a host robot and can call function on the host robot. The host robot only provides some functionalities and should not have any swarm related decision. Once connected, the HiveMind will coordinate the swarm and use the calls provided by the robot to interact with the physical world. For example, the HiveMind could request the robot to move to an x,y position, relative to it's current position, thus the "moveBy" function will be called on the host. So in a swarm composed of 5 robots, 5 different HiveMind will be connected to those robots.
 
 The HiveMind has multiple role in the swarm.
 * It runs the [BBVM (BittyBuzz Virtual Machine)](https://github.com/MISTLab/BittyBuzz), which executes the user code that defines the behavior of the Swarm.
@@ -16,12 +16,15 @@ The HiveMind has multiple role in the swarm.
   * Call a buzz function of a BBVM in the swarm
   
 
-The HiveMind makes uses of function calls as way to interact with different components and those functions are called by name. No functions are defined, as a user, you defines the functions and uses them in the buzz script and in the host. Those function calls does not have return values though, so instead, it's possible to call another function and the "return value" will be an argument of the function call. Function are registered with a description of it arg (name and type) and a callback (the actual function), it is then possible to call this function from another component in the swarm.
-For example: The buzz script calls `getStatus()` on it's local host, the host could then call `returnGetStatus(status)`, the buzz script would have a registered `returnGetStatus` function and could obtain the return value this way. This makes sure all messages are treated as event and nothing is blocking, it was also simply to implement that way.
+The HiveMind makes uses of function calls as way to interact with different components and those functions are called by name. As a user, you defines the functions and uses them in the buzz script and in the host. Function are registered with a description of it arg (name and type) and a callback (the actual function), it is then possible to call this function from another component in the swarm. Those function calls does not have return values though, so instead, it's possible to call another function and the "return value" will be an argument of the function call. 
+For example: The buzz script calls `getStatus()` on it's local host, the host could then call `returnGetStatus(status)`, the buzz script would have a registered `returnGetStatus` function and could obtain the return value this way. This makes sure all messages are treated as event and nothing is blocking.
+
+
+Here the "user" means someone either someone that want to implement swarm behavior, or someone that implement the code for a robot to be a host for the HiveMind. The swarm behavior will mostly write buzz script, while the host robot will implement the required interface to communicate with the HiveMind.
 
 ## Host
 
-The HiveMind needs to communicate with the host. The communication is done via Google's Protocol Buffer, you can find the definition of the Protocol buffer in the (Pheromones repo)[https://github.com/SwarmUS/Pheromones]. Note that for every repeated field, there is a limit that you can send, which is configurable at configure time with CMake, see (here) [https://github.com/SwarmUS/Pheromones/blob/master/src/proto/message.options.in]. 
+The HiveMind needs to communicate with the host, generally via TCP or USB. The communication is done with Google's Protocol Buffer, you can find the definition of the Protocol buffer in the [Pheromone repo](https://github.com/SwarmUS/Pheromones). Note that for every repeated field, there is a limit that you can send, which is configurable at configure time with CMake, see [here] (https://github.com/SwarmUS/Pheromones/blob/master/src/proto/message.options.in), but will increase the ram usage. 
 
 
 The HiveMind can send message to the host and vice-versa. One can send a Request and the other will respond with a Response message.
@@ -31,6 +34,77 @@ Only the Request and Response messages (and those composed in it) are for the us
 
 To be a host you need to implement all the functionalities in the Request and Response messages, since this can be time consuming, a C++ implementation is already provided [here](https://github.com/SwarmUS/HiveMindBridge). Then you can register the available function on the host and you should be good to go.
 If your host is not using C++, you can explore the code and the API to get an example of how it can be implemented.
+
+
+The host can also request information on the swarm (neighbors, swarmlist, distance of a neighbor, etc). Most of the swarm decisions should be done via buzz, but some can require more compute power, which should be done on the host.
+
+### API
+
+Here is a description of the Messages
+
+#### Request and Response
+Requests and Reponses available for the user.
+
+##### GenericResponse
+A generic response, can be used to indicate success or failure, the details field can be used to log on the other side. When there is no payload on a request, a GenericResponse is used as an ACK.
+
+##### UserCall
+Regroup multiple messages. All UserCall can be to/from Buzz or the host.
+
+###### FunctionCall
+Used to call a function to a host or buzz script. The function name needs to match the one that was registered, the number of arguments and their types needs to match.
+
+###### FunctionListLength
+Used to get the total number of registered function. See [FunctionDescription](#FunctionDescription)
+
+###### FunctionDescription
+To obtain the description of a function, such as it's name, number of arguments, arguments name and the arguments types. Note that you access function description by list index, which starts at 0. So if the function list length is 5, the valid list indexes are [0,1,2,3,4].
+
+##### HiveMindHostAPI
+API that the HiveMind expose to the host, this includes API for the interlocalisation, bytes and swarmlis
+
+
+###### Bytes
+A request used to send bytes, ACK with a generic response. Note that each Bytes messages is a packet of a bigger payload, you can reassemble the total packet with the packet id, packet no and if it's the last packet. You need to concatenate the data to get the original byte stream.
+
+###### Neighbor
+Get the information on a particular neighbor (distance, orientation, line of sight).
+
+###### NieghborsList
+Get a list of id with the current neighbors, note that you only get their id, you need to make a [Neighbor Request](#Neighbor) to obtain the data.
+
+###### SwarmList 
+WIP
+
+### Greeting
+First message sent to the HiveMind needs to be a greet (can be with garbarge value). The HiveMind will reply with a Greet with it's ID, allowing the host to know it's Id in the swarm, which is required to make request in the swarm. Should be the first thing to send on connection.
+
+### NetworkAPI
+Internal message to manage connections with other members in the swarm. Not relevant to the user.
+
+#### IpDiscovery
+Used to discover new IP addresses in the network.
+
+### InterlocAPI
+Messages to internal to the interlocalisation. You can calibrate you setup using the [CalibrationMessage](#CalibrationMessage) You can use [PythonTool](https://github.com/SwarmUS/PythonTool/tree/master) which is a small wrapper in python, allowing the calibration for the interlocalisation.
+
+#### CalibrationMessage
+Used for calibration of the physical setup for the interlocalisation.
+
+##### SetCalibrationDistance
+Set the calibration distance.
+
+##### StartCalibration
+Starts the calibration.
+
+##### StopCalibration
+Stops the calibration
+
+##### CalibrationEnded
+ACK on the ending of the calibration
+
+### BuzzMessage
+Internal message to buzz to share data between the virtual machines in the swarm.
 
 
 ## Buzz
