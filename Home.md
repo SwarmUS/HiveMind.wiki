@@ -89,7 +89,7 @@ function step() {
 ```
 ###### Basic follow the leader
 A basic follow the leader, note that the robot may collide with each other. It's definitely not ideal code, but shows most features that the HiveMind provides.
-NOT TESTS
+NOT
 ```js
 // Only used for type
 INT_TYPE = 0;
