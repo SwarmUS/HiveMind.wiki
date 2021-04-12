@@ -1,52 +1,73 @@
 # HiveMind
 
-The HiveMind is the firmware that runs on the HiveBoard, but can be run on Linux with ROS, which allows testing in simulation.
+The HiveMind(HM) is the firmware that runs on the HiveBoard, but can run on Linux with ROS, which allows testing in simulation. The HiveMind is connected to a host robot and can call function on the host robot. The host robot only provides some functionalities and should not have any swarm related decision. Once connected, the HiveMind will coordinate the swarm and use the calls provided by the robot to interact with the physical world. For example, the HiveMind could request the robot to move to an x,y position, relative to it's current position, thus the "moveBy" function will be called on the host. So in a swarm composed of 5 robots, 5 diffrent HiveMind will be connected to those robots.
+
 The HiveMind has multiple role in the swarm.
 * It runs the [BBVM (BittyBuzz Virtual Machine)](https://github.com/MISTLab/BittyBuzz), which executes the user code that defines the behavior of the Swarm.
 * It allows communication between the host robot, the BBVM and the rest of the Swarm
     * Routes the messages from one component to another
+    * Another component to actually send the message to another HiveMind is needed, see (HiveConnect)[https://github.com/SwarmUS/HiveConnect]
 * Provides an API for the host robot. The API allows:
-  * Get the list of robots currently in the whole swarm network (WIP)
-  * Get the current neighbors
+  * Get the list of robots currently in the whole swarm network 
+  * Get the current neighbors of the robot
   * Get information on a neighbor such as distance, angle and if the neighbor is in line of sight (LOS)
   * Send bytes to another robot in the swarm
   * Call a function of another robot in the swarm
   * Call a buzz function of a BBVM in the swarm
   
-  
+
+The HiveMind makes uses of function calls as way to interact with different components and those functions are called by name. No functions are defined, as a user, you defines the functions and uses them in the buzz script and in the host. Those function calls does not have return values though, so instead, it's possible to call another function and the "return value" will be an argument of the function call. Function are registered with a description of it arg (name and type) and a callback (the actual function), it is then possible to call this function from another component in the swarm.
+For example: The buzz script calls `getStatus()` on it's local host, the host could then call `returnGetStatus(status)`, the buzz script would have a registered `returnGetStatus` function and could obtain the return value this way. This makes sure all messages are treated as event and nothing is blocking, it was also simply to implement that way.
+
+## Host
+
+The HiveMind needs to communicate with the host. The communication is done via Google's Protocol Buffer, you can find the definition of the Protocol buffer in the (Pheromones repo)[https://github.com/SwarmUS/Pheromones]. Note that for every repeated field, there is a limit that you can send, which is configurable at configure time with CMake, see (here) [https://github.com/SwarmUS/Pheromones/blob/master/src/proto/message.options.in]. 
+
+
+The HiveMind can send message to the host and vice-versa. One can send a Request and the other will respond with a Response message.
+Note that this doesn't mean if you send a Request to the HiveMind, the next message will necessarily be the Response you just requested, you should treat messages as event and handle them accordingly, not as an atomic transactions.
+Only the Request and Response messages (and those composed in it) are for the user (you), the others are internal messages for swarm functionalities. 
+
+
+To be a host you need to implement all the functionalities in the Request and Response messages, since this can be time consuming, a C++ implementation is already provided [here](https://github.com/SwarmUS/HiveMindBridge). Then you can register the available function on the host and you should be good to go.
+If your host is not using C++, you can explore the code and the API to get an example of how it can be implemented.
+
+
 ## Buzz
 
-[Buzz](https://github.com/MISTLab/Buzz) is a programming language made for a swarm made of heterogenous robots. Buzz code is compiled to byte code, which then runs in the Buzz Virtual Machine (BVM) which executes the bytecode. 
-All robots in the swarm will then run the same byte code. Buzz provides mutilple way to manage the swarm of robot.
+[Buzz](https://github.com/MISTLab/Buzz) is a programming language made by (MISTLAB)[https://mistlab.ca/] for a swarm made of heterogeneous robots.
+Buzz code is compiled to byte code, which then runs in the Buzz Virtual Machine (BVM) which executes the bytecode. 
+All robots in the swarm will then run the same byte code. Buzz provides multiple way to manage the swarm of robot.
 You can learn more about buzz (here)[https://the.swarming.buzz/wiki/doku.php?id=start].
 
-### BittyBuzz
-Since the BVM was mostly made to run on Linux, another implementation was necessary to run on MCU. A smaller and lighter virtual machine.
+  
+Since the BVM was designed to run on Linux, another implementation was necessary to run on an MCU. A smaller and lighter virtual machine.
 This virtual machine is called [BittyBuzz](https://github.com/MISTLab/BittyBuzz) and runs the BittyBuzz Virtual Machine (BBVM).
-The BittyBuzz virtual machine has some limitation. Here are the most important
+The BittyBuzz virtual machine has some limitation. Here are the most important:
 * Floating points are actually fixed point on 16 bits.
 * Strings are actually simply string id. This removes the need to store the string itself
   * This prevent all string manipulation or dynamic creation of strings.
 * The swarmlist broadcast is not available on the BBZVM for now.
 
-#### Added functionalities to the BBZVM
+### Added functionalities to the BBZVM
 Some functionalities were added to the BBZVM on the HiveMind.
 
-##### Strings
-On compilation, the strings in the script are stored on the program data, this allows to log with actual strings and call remote functions by name instead of only having the ID and registering function by it's name.
+#### Strings
+On compilation, the strings in the script are stored on the program data, this allows to log with actual strings and call remote functions by name instead of only having the ID and registering function by it's name. String manipulation is still impossible though.
 
-##### Functions
+#### Functions
 Some functions were added to the BBVM, you can use those functions in your buzz scripts. You can get the list of the functions [here](https://swarmus.github.io/HiveMind/namespaceBittyBuzzUserFunctions.html).
 
-To interact with the host, you will mostly use `call_host_function(id, "move", {.0 = 42, .1 = 42});`. Note that using the `id` variable is the local id, thus calling the local host robot.
+To interact with the host, you will mostly use `call_host_function(id, "move", {.0 = 42, .1 = 42});`. Note that using the `id` variable is the local id, thus calling the localhost robot. It is still possible to call a remote host function, just change the id with the robot you want to call. Note that only int and float can be used as arguments, string, tables and closures are not supported.
 
-##### Examples
-Here are some buzz script example:
-###### Hexagone
-Here is an example script provided in the buzz repo (here)[https://github.com/MISTLab/Buzz/blob/master/src/testing/testhexagon.bzz]
+#### Examples
+Here are some buzz script examples.
+
+##### Hexagone
+Here is an example script provided in the buzz repo (here)[https://github.com/MISTLab/Buzz/blob/master/src/testing/testhexagon.bzz]. The goto was replace with a call_host_function
+
 ```js
- 44 lines (36 sloc) 1021 Bytes
-# We need this for 2D vectors
+// We need this for 2D vectors
 include "vec2.bzz"
 
 // Lennard-Jones parameters
@@ -87,9 +108,10 @@ function step() {
   hexagon()
 }
 ```
-###### Basic follow the leader
-A basic follow the leader, note that the robot may collide with each other. It's definitely not ideal code, but shows most features that the HiveMind provides.
-NOT
+##### Basic follow the leader
+A basic very follow the leader, note that the robot may collide with each other.
+The code is definitely not optimal, but shows almost all features that the HiveMind provides.
+
 ```js
 // Only used for type
 INT_TYPE = 0;
@@ -100,14 +122,16 @@ function set_leader(leader_id){
 }
 
 function init() {
-  stig = stigmergy.create(0);
+  stig = stigmergy.create(0); // Create the stigmergy
 
+  // Description of the arg of the set_leader function
   var args_description = {
     .0 = {.leader_id=INT_TYPE},
   };
   register_closure("setLeader", set_leader, args_description, nil); // Registering the function
 
-  // Every time the leader moves, go to it's position, minus 0.5m
+  // Every time the leader moves, go to it's position, minus 0.5m. 
+  // This is a very basic behavior.
   neighbors.listen("leader_move",
     function(str, value, robot_id){
       var neighbor = neighbors.get(robot_id);
@@ -119,13 +143,13 @@ function init() {
 }
 
 function step() {
-  var leader_id = stig.get("leader");
-  log("Current leader", leader_id);
+  var leader_id = stig.get("leader"); // Get the current leader 
+  log("Current leader", leader_id); // Logging
 
   // If the robot is the leader, move of 1m in x and y
   if(leader_id == id){
-    call_host_function(id, "moveBy", {.0 = 1, .1 = 1});
-    neighbors.broadcast("leader_move", nil);
+    call_host_function(id, "moveBy", {.0 = 1, .1 = 1}); // Call the moveby function on the host robot
+    neighbors.broadcast("leader_move", nil); // Publish on leader_move
   }
 }
 
