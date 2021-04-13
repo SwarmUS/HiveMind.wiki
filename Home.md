@@ -26,7 +26,7 @@ Here the "user" means someone either someone that wants to implement swarm behav
 
 ## Host
 
-The HiveMind needs to communicate with the host, generally via TCP or USB. The communication is done with Google's Protocol Buffer, you can find the definition of the Protocol buffer in the [Pheromone repo](https://github.com/SwarmUS/Pheromones). Note that for every repeated field, there is a limit that you can send, which is configurable at configure time with CMake, see [here] (https://github.com/SwarmUS/Pheromones/blob/master/src/proto/message.options.in), but will increase the ram usage. 
+The HiveMind needs to communicate with the host, generally via TCP or USB. The communication is done with Google's Protocol Buffer, you can find the definition of the Protocol buffer in the [Pheromone repo](https://github.com/SwarmUS/Pheromones). Note that for every repeated field, there is a limit that you can send, which is configurable at configure time with CMake, see [here](https://github.com/SwarmUS/Pheromones/blob/master/src/proto/message.options.in), but will increase the ram usage. 
 
 
 The HiveMind can send message to the host and vice-versa. One can send a Request and the other will respond with a Response message.
@@ -126,7 +126,7 @@ The BittyBuzz virtual machine has some limitation. Here are the most important:
 * The swarmlist broadcast is not available on the BBZVM for now.
 
 
-In this implementation, if you use (HiveConnect)[https://github.com/SwarmUS/HiveConnect] to send messages in the swarm, the neighbors broadcast message will have a different range than the actual neighbor list. So it's possible to broadcast a message to a neighbor that is not in your neighbor when a foreach, map or reduce is applied. 
+In this implementation, if you use [HiveConnect](https://github.com/SwarmUS/HiveConnect) to send messages in the swarm, the neighbors broadcast message will have a different range than the actual neighbor list. So it's possible to broadcast a message to a neighbor that is not in your neighbor when a foreach, map or reduce is applied. 
 
 ### Added functionalities to the BBZVM
 Some functionalities were added to the BBZVM on the HiveMind.
@@ -143,7 +143,7 @@ To interact with the host, you will mostly use `call_host_function(id, "move", {
 Here are some buzz script examples.
 
 ##### Hexagone
-Here is an example script provided in the buzz repo (here)[https://github.com/MISTLab/Buzz/blob/master/src/testing/testhexagon.bzz]. The goto was replace with a call_host_function
+Here is an example script provided in the buzz repo [here](https://github.com/MISTLab/Buzz/blob/master/src/testing/testhexagon.bzz). The goto was replace with a call_host_function
 
 ```js
 // We need this for 2D vectors
