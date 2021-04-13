@@ -213,7 +213,7 @@ function init() {
   // This is a very basic behavior.
   neighbors.listen("leader_move",
     function(str, value, robot_id){
-      var neighbor = neighbors.get(robot_id);
+      var neighbor = neighbors.get(robot_id); // Note that the broadcast and neighbor don't have the same range, here we assume that both are in range
       var x = neighbor.distance * math.cos(neighbor.azimuth) - 0.5;
       var y = neighbor.distance * math.sin(neighbor.azimuth) - 0.5;
       call_host_function(id, "moveBy", {.0 = x, .1 = y}); // Call moveby on the host.
@@ -228,7 +228,7 @@ function step() {
   // If the robot is the leader, move of 1m in x and y
   if(leader_id == id){
     call_host_function(id, "moveBy", {.0 = 1, .1 = 1}); // Call the moveby function on the host robot
-    neighbors.broadcast("leader_move", nil); // Publish on leader_move
+    neighbors.broadcast("leader_move", id); // Publish on leader_move
   }
 }
 
