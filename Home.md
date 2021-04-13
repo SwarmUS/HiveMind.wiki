@@ -125,6 +125,9 @@ The BittyBuzz virtual machine has some limitation. Here are the most important:
   * This prevent all string manipulation or dynamic creation of strings.
 * The swarmlist broadcast is not available on the BBZVM for now.
 
+
+In this implementation, if you use (HiveConnect)[https://github.com/SwarmUS/HiveConnect] to send messages in the swarm, the neighbors broadcast message will have a different range than the actual neighbor list. So it's possible to broadcast a message to a neighbor that is not in your neighbor when a foreach, map or reduce is applied. 
+
 ### Added functionalities to the BBZVM
 Some functionalities were added to the BBZVM on the HiveMind.
 
