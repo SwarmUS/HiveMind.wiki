@@ -6,7 +6,7 @@ The HiveMind has multiple role in the swarm.
 * It runs the [BBVM (BittyBuzz Virtual Machine)](https://github.com/MISTLab/BittyBuzz), which executes the user code that defines the behavior of the Swarm.
 * It allows communication between the host robot, the BBVM and the rest of the Swarm
     * Routes the messages from one component to another
-    * Another component to actually send the message to another HiveMind is needed, see (HiveConnect)[https://github.com/SwarmUS/HiveConnect]
+    * Another component to actually send the message to another HiveMind is needed, see [HiveConnect](https://github.com/SwarmUS/HiveConnect)
 * Provides an API for the host robot. The API allows:
   * Get the list of robots currently in the whole swarm network 
   * Get the current neighbors of the robot
